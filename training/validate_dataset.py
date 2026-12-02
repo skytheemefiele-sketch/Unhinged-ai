@@ -16,14 +16,10 @@ def validate(path: Path) -> int:
             errors.append(f"line {line_number}: invalid JSON: {exc}")
             continue
 
-        messages = record.get("messages")
+        messages = record.get("messages") if isinstance(record, dict) else None
         if not isinstance(messages, list) or len(messages) < 2:
             errors.append(f"line {line_number}: messages must contain at least two entries")
             continue
-        if messages[0].get("role") != "user":
-            errors.append(f"line {line_number}: first message must be user")
-        if messages[-1].get("role") != "assistant":
-            errors.append(f"line {line_number}: final message must be assistant")
         if not all(
             isinstance(message, dict)
             and message.get("role") in {"system", "user", "assistant"}
@@ -33,6 +29,10 @@ def validate(path: Path) -> int:
         ):
             errors.append(f"line {line_number}: invalid message role or empty content")
             continue
+        if messages[0]["role"] != "user":
+            errors.append(f"line {line_number}: first message must be user")
+        if messages[-1]["role"] != "assistant":
+            errors.append(f"line {line_number}: final message must be assistant")
         count += 1
 
     if errors:
