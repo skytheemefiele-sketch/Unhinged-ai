@@ -101,6 +101,6 @@ class ToolBox:
     def web_search(self,query: str) -> str:
         url="https://html.duckduckgo.com/html/?q="+urllib.parse.quote(query)
         html=self.web_fetch(url,500_000)
-        html=re.sub(r"<(script|style).*?</\\1>"," ",html,flags=re.I|re.S)
+        html=re.sub(r"<(script|style).*?</\1>"," ",html,flags=re.I|re.S)
         html=re.sub(r"<[^>]+>"," ",html)
-        return re.sub(r"\\s+"," ",html)[:8000]
+        return re.sub(r"\s+"," ",html)[:8000]
