@@ -17,13 +17,13 @@ class ToolTests(unittest.TestCase):
         with self.assertRaises(ToolError): self.box.shell_exec("echo hi")
 
     def test_syntax_check_passes(self):
-        self.box.file_write("good.py","value = 42\\n")
+        self.box.file_write("good.py","value = 42\n")
         result=self.box.run_checks("syntax")
         self.assertTrue(result["passed"])
         self.assertGreaterEqual(result["checked"],1)
 
     def test_syntax_check_reports_invalid_python(self):
-        self.box.file_write("broken.py","def broken(:\\n    pass\\n")
+        self.box.file_write("broken.py","def broken(:\n    pass\n")
         result=self.box.run_checks("syntax")
         self.assertFalse(result["passed"])
         self.assertEqual(result["failures"][0]["file"],"broken.py")
