@@ -1,6 +1,6 @@
 """Workspace-scoped tools with explicit safety boundaries."""
 from __future__ import annotations
-import re, shlex, subprocess, urllib.parse, urllib.request, shutil
+import ast, re, shlex, subprocess, sys, urllib.parse, urllib.request, shutil
 from pathlib import Path
 
 class ToolError(RuntimeError): pass
@@ -35,6 +35,35 @@ class ToolBox:
         p=self._path(path)
         if not p.is_dir(): raise ToolError("Directory does not exist")
         return sorted(str(x.relative_to(self.workspace))+("/" if x.is_dir() else "") for x in p.iterdir())
+
+    def run_checks(self,kind: str="syntax",path: str=".") -> dict:
+        """Run safe Python syntax checks, or the workspace unittest suite."""
+        if kind=="syntax":
+            target=self._path(path)
+            if not target.exists(): raise ToolError("Check path does not exist")
+            files=[target] if target.is_file() else sorted(target.rglob("*.py"))
+            failures=[]
+            checked=0
+            for file in files[:500]:
+                if file.suffix!=".py" or not file.is_file(): continue
+                resolved=file.resolve()
+                if resolved!=self.workspace and self.workspace not in resolved.parents:
+                    continue
+                try:
+                    ast.parse(file.read_text(encoding="utf-8"),filename=str(file))
+                    checked+=1
+                except (SyntaxError,UnicodeError) as exc:
+                    failures.append({"file":str(file.relative_to(self.workspace)),"error":str(exc)})
+            return {"kind":"syntax","checked":checked,"passed":not failures,"failures":failures}
+        if kind=="unittest":
+            result=subprocess.run(
+                [sys.executable,"-m","unittest","discover","-s","tests","-v"],
+                cwd=self.workspace,capture_output=True,text=True,timeout=120
+            )
+            return {"kind":"unittest","returncode":result.returncode,
+                    "passed":result.returncode==0,"stdout":result.stdout[-12000:],
+                    "stderr":result.stderr[-12000:]}
+        raise ToolError("Check kind must be 'syntax' or 'unittest'")
 
     def shell_exec(self,command: str,confirm: bool=False) -> dict:
         if not confirm: raise ToolError("Shell execution requires explicit confirmation")
@@ -72,6 +101,6 @@ class ToolBox:
     def web_search(self,query: str) -> str:
         url="https://html.duckduckgo.com/html/?q="+urllib.parse.quote(query)
         html=self.web_fetch(url,500_000)
-        html=re.sub(r"<(script|style).*?</\1>"," ",html,flags=re.I|re.S)
+        html=re.sub(r"<(script|style).*?</\\1>"," ",html,flags=re.I|re.S)
         html=re.sub(r"<[^>]+>"," ",html)
-        return re.sub(r"\s+"," ",html)[:8000]
+        return re.sub(r"\\s+"," ",html)[:8000]
